@@ -41,6 +41,9 @@ class TomTomHomeScreenScreenshotTest {
             // TomTom vector tiles refine progressively and a cold start on software rendering
             // takes well beyond the default budget; warm runs still match on the first captures.
             timeoutMs = 120_000,
+            // TomTom's live tiles drift over time (measured 2.1% label drift over 12 days);
+            // MapLibre stays at the default.
+            allowedMismatchFraction = 0.03,
         )
     }
 
@@ -54,6 +57,7 @@ class TomTomHomeScreenScreenshotTest {
             capture = { composeRule.onRoot().captureToImage() },
             goldenAssetPath = "screenshots/tomtom_home_selected.png",
             timeoutMs = 120_000,
+            allowedMismatchFraction = 0.03,
         )
     }
 
