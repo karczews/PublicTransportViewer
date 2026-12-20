@@ -149,6 +149,7 @@ private fun DeparturesSection(
 
 @Composable
 private fun DeparturesContent(departures: List<StopDeparture>) {
+    // Rows scrolling in reuse this snapshot until the next parent recomposition/emission.
     val calendar = Calendar.getInstance()
     val nowSeconds =
         calendar.get(Calendar.HOUR_OF_DAY) * SECONDS_PER_HOUR +
