@@ -168,7 +168,7 @@ org.jetbrains.compose.ui:ui-text:1.10.2
 org.jetbrains.compose.ui:ui-unit:1.10.2
 org.jetbrains.compose.ui:ui-util:1.10.2
 org.jetbrains.compose.ui:ui:1.10.2
-org.jetbrains.kotlin:kotlin-stdlib:2.4.0
+org.jetbrains.kotlin:kotlin-stdlib:2.4.21
 org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0
 org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0
