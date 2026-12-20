@@ -8,17 +8,17 @@
   "automerge": true,
   "packageRules": [
     {
-      "description": "Hold Kotlin at versions supported by koin-compiler (Kotlin 2.4.20 crashes koin-compiler with NoSuchMethodError: IrUtilsKt.getValueArgument; verified ceiling is 2.4.0). Lift once koin-compiler supports newer Kotlin.",
+      "description": "Hold Kotlin below 2.5.0: Kotlin 2.5.0 crashes koin-compiler 1.2.4 (NoSuchMethodError: IrUtilsKt.hasDefaultValue on @Module classes) and needs koin-compiler 1.3.0 (currently only 1.3.0-Beta1). Kotlin up to 2.4.21 works on 1.2.4 (2.4.20 is the newest verified there; 2.4.21 proceeds with a warning). Lift once koin-compiler 1.3.0 stable is adopted.",
       "matchManagers": ["gradle"],
       "matchPackageNames": ["org.jetbrains.kotlin.plugin.compose"],
-      "allowedVersions": "<2.4.10"
+      "allowedVersions": "<2.5.0"
     },
     {
-      "description": "Hold all org.jetbrains.kotlin artifacts for the same reason (koin-compiler ceiling). Lift once koin-compiler supports newer Kotlin.",
+      "description": "Hold all org.jetbrains.kotlin artifacts below 2.5.0 for the same koin-compiler reason (see the compose-plugin rule above). Lift once koin-compiler 1.3.0 stable is adopted.",
       "matchManagers": ["gradle"],
-      "allowedVersions": "<2.4.10",
+      "allowedVersions": "<2.5.0",
       "matchPackageNames": [
-        "org.jetbrains.kotlin.{/,}**"
+        "org.jetbrains.kotlin[:.]**"
       ]
     }
   ]
