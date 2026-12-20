@@ -14,6 +14,7 @@ dependencyGuard {
 android {
     namespace = "com.github.karczews.publictransportviewer.core.testing"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         minSdk = 32
