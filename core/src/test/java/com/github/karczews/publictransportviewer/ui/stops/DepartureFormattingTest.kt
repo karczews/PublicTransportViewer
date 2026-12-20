@@ -8,7 +8,8 @@ import org.junit.Test
  * Characterization tests for the pure per-row formatting helpers used by `DepartureRow`.
  *
  * These pin the arithmetic only. They do not (and cannot, without an injectable-clock composable harness) pin the
- * `remember` keys or the `LazyColumn` `contentType` values; those are verified by inspection and detekt.
+ * `remember` keys or the `LazyColumn` `contentType` values; those are verified by inspection (detekt covers the
+ * `remember` side only; it has no `contentType` rule).
  */
 class DepartureFormattingTest {
 
