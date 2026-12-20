@@ -5,35 +5,8 @@
   ],
   "platformAutomerge": true,
   "automergeType": "pr",
+  "automerge": true,
   "packageRules": [
-    {
-      "description": "Automerge patch updates once CI passes",
-      "matchUpdateTypes": ["patch"],
-      "automerge": true
-    },
-    {
-      "description": "Automerge minor updates for stable (>=1.0.0) deps after a 3-day soak",
-      "matchUpdateTypes": ["minor"],
-      "matchCurrentVersion": ">=1.0.0",
-      "automerge": true,
-      "minimumReleaseAge": "3 days"
-    },
-    {
-      "description": "Do not automerge 0.x minors (breaking by convention)",
-      "matchUpdateTypes": ["minor"],
-      "matchCurrentVersion": "<1.0.0",
-      "automerge": false
-    },
-    {
-      "description": "Never automerge major updates",
-      "matchUpdateTypes": ["major"],
-      "automerge": false
-    },
-    {
-      "description": "Automerge lock-file maintenance",
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "automerge": true
-    },
     {
       "description": "Hold Kotlin below 2.5.0: Kotlin 2.5.0 crashes koin-compiler 1.2.4 (NoSuchMethodError: IrUtilsKt.hasDefaultValue on @Module classes) and needs koin-compiler 1.3.0 (currently only 1.3.0-Beta1). Kotlin up to 2.4.21 works on 1.2.4 (2.4.20 is the newest verified there; 2.4.21 proceeds with a warning). Lift once koin-compiler 1.3.0 stable is adopted.",
       "matchManagers": ["gradle"],
@@ -43,8 +16,10 @@
     {
       "description": "Hold all org.jetbrains.kotlin artifacts below 2.5.0 for the same koin-compiler reason (see the compose-plugin rule above). Lift once koin-compiler 1.3.0 stable is adopted.",
       "matchManagers": ["gradle"],
-      "matchPackagePrefixes": ["org.jetbrains.kotlin."],
-      "allowedVersions": "<2.5.0"
+      "allowedVersions": "<2.5.0",
+      "matchPackageNames": [
+        "org.jetbrains.kotlin.{/,}**"
+      ]
     }
   ]
 }
