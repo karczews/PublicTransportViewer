@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +92,7 @@ private fun StopsList(
         stops.isEmpty() -> Hint("No stops found")
         else ->
             LazyColumn(Modifier.fillMaxSize()) {
-                items(stops, key = { it.stopId }) { stop ->
+                items(stops, key = { it.stopId }, contentType = { "stop" }) { stop ->
                     StopRow(stop = stop, onClick = { onStopClick(stop) })
                     HorizontalDivider()
                 }
@@ -148,12 +149,21 @@ private fun DeparturesSection(
 
 @Composable
 private fun DeparturesContent(departures: List<StopDeparture>) {
+    val calendar = Calendar.getInstance()
+    val nowSeconds =
+        calendar.get(Calendar.HOUR_OF_DAY) * SECONDS_PER_HOUR +
+            calendar.get(Calendar.MINUTE) * SECONDS_PER_MINUTE +
+            calendar.get(Calendar.SECOND)
     if (departures.isEmpty()) {
         Hint("No departures in the next hour")
     } else {
         LazyColumn(Modifier.fillMaxSize()) {
-            items(departures, key = { "${it.tripId}_${it.scheduledDepartureSecondsOfDay}" }) {
-                DepartureRow(it)
+            items(
+                departures,
+                key = { "${it.tripId}_${it.scheduledDepartureSecondsOfDay}" },
+                contentType = { "departure" },
+            ) {
+                DepartureRow(it, nowSeconds)
                 HorizontalDivider()
             }
         }
@@ -161,13 +171,12 @@ private fun DeparturesContent(departures: List<StopDeparture>) {
 }
 
 @Composable
-private fun DepartureRow(departure: StopDeparture) {
-    val color = parseRouteColor(departure.routeColor)
-    val minutesAway =
-        computeMinutesAway(
-            scheduledSecondsOfDay = departure.scheduledDepartureSecondsOfDay,
-            delaySeconds = departure.delaySeconds ?: 0,
-        )
+private fun DepartureRow(departure: StopDeparture, nowSeconds: Int) {
+    val scheduled = departure.scheduledDepartureSecondsOfDay
+    val delay = departure.delaySeconds
+    val color = remember(departure.routeColor) { parseRouteColor(departure.routeColor) }
+    val minutesAway = remember(scheduled, delay, nowSeconds) { computeMinutesAway(scheduled, delay ?: 0, nowSeconds) }
+    val scheduledTime = remember(scheduled) { formatScheduledTime(scheduled) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -191,7 +200,7 @@ private fun DepartureRow(departure: StopDeparture) {
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                formatScheduledTime(departure.scheduledDepartureSecondsOfDay),
+                scheduledTime,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -234,7 +243,7 @@ private fun typeName(type: VehicleType): String =
         VehicleType.BUS -> "Bus"
     }
 
-private fun parseRouteColor(hex: String?): Color {
+internal fun parseRouteColor(hex: String?): Color {
     if (hex.isNullOrBlank()) return DEFAULT_ROUTE_COLOR
     return runCatching {
         val cleaned = hex.removePrefix("#")
@@ -243,19 +252,18 @@ private fun parseRouteColor(hex: String?): Color {
         .getOrElse { DEFAULT_ROUTE_COLOR }
 }
 
-private fun formatScheduledTime(secondsOfDay: Int): String {
+internal fun formatScheduledTime(secondsOfDay: Int): String {
     val normalized = secondsOfDay % (HOURS_PER_DAY * SECONDS_PER_HOUR)
     val h = normalized / SECONDS_PER_HOUR
     val m = (normalized % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
     return "%02d:%02d".format(h, m)
 }
 
-private fun computeMinutesAway(scheduledSecondsOfDay: Int, delaySeconds: Int): Int {
-    val cal = Calendar.getInstance()
-    val nowSeconds =
-        cal.get(Calendar.HOUR_OF_DAY) * SECONDS_PER_HOUR +
-            cal.get(Calendar.MINUTE) * SECONDS_PER_MINUTE +
-            cal.get(Calendar.SECOND)
+internal fun computeMinutesAway(
+    scheduledSecondsOfDay: Int,
+    delaySeconds: Int,
+    nowSeconds: Int,
+): Int {
     return ((scheduledSecondsOfDay + delaySeconds - nowSeconds) / SECONDS_PER_MINUTE).coerceAtLeast(
         0,
     )

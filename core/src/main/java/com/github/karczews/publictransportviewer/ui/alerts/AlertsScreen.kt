@@ -70,7 +70,7 @@ fun AlertsScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(alerts, key = { it.alertId }) { alert ->
+                    items(alerts, key = { it.alertId }, contentType = { "alert" }) { alert ->
                         AlertCard(alert)
                     }
                 }
