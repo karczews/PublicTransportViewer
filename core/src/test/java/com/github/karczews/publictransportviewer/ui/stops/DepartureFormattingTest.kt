@@ -1,7 +1,10 @@
 package com.github.karczews.publictransportviewer.ui.stops
 
 import androidx.compose.ui.graphics.Color
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -14,6 +17,20 @@ import org.junit.Test
 class DepartureFormattingTest {
 
     private val noon = 12 * 3600
+
+    private var defaultLocale: Locale? = null
+
+    @Before
+    fun setUp() {
+        defaultLocale = Locale.getDefault()
+        // String.format localizes digits under e.g. ar-EG; pin ASCII digits for these assertions.
+        Locale.setDefault(Locale.ROOT)
+    }
+
+    @After
+    fun tearDown() {
+        defaultLocale?.let { Locale.setDefault(it) }
+    }
 
     @Test
     fun minutesAway_atDepartureTime_isZero() {
