@@ -1,6 +1,5 @@
 package com.github.karczews.publictransportviewer.ui.home
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.karczews.publictransportviewer.data.model.RouteDisplayData
@@ -11,7 +10,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -24,9 +22,6 @@ class HomeViewModel(
     private val _vehiclePositions = MutableStateFlow<List<VehiclePosition>>(emptyList())
     val vehiclePositions: StateFlow<List<VehiclePosition>> = _vehiclePositions.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
     private val _selectedVehicleId = MutableStateFlow<String?>(null)
     val selectedVehicleId: StateFlow<String?> = _selectedVehicleId.asStateFlow()
 
@@ -37,16 +32,9 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
-            repository
-                .observeVehiclePositions()
-                .catch { e ->
-                    Log.e("HomeViewModel", "Flow error", e)
-                    _error.value = e.message
-                }
-                .collect { positions ->
-                    _vehiclePositions.value = positions
-                    if (positions.isNotEmpty()) _error.value = null
-                }
+            repository.observeVehiclePositions().collect { positions ->
+                _vehiclePositions.value = positions
+            }
         }
     }
 

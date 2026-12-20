@@ -4,12 +4,12 @@ import com.github.karczews.publictransportviewer.data.db.dao.RouteDao
 import com.github.karczews.publictransportviewer.data.db.dao.TripDao
 import com.github.karczews.publictransportviewer.data.model.VehiclePosition
 import com.github.karczews.publictransportviewer.data.model.VehicleType
+import com.github.karczews.publictransportviewer.data.source.PollingFeed
 import com.github.karczews.publictransportviewer.data.source.VehicleDataSource
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
 interface VehicleRepository {
@@ -20,25 +20,14 @@ class DefaultVehicleRepository(
     private val dataSource: VehicleDataSource,
     private val routeDao: RouteDao,
     private val tripDao: TripDao,
+    private val pollingFeed: PollingFeed<List<VehiclePosition>> = PollingFeed(POLL_INTERVAL, emptyList()),
 ) : VehicleRepository {
 
-    private var lastKnownPositions: List<VehiclePosition> = emptyList()
-
-    override fun observeVehiclePositions(): Flow<List<VehiclePosition>> = flow {
-        while (true) {
-            val positions =
-                try {
-                    val raw = dataSource.getVehiclePositions()
-                    enrichPositions(raw).also { lastKnownPositions = it }
-                } catch (_: Exception) {
-                    lastKnownPositions
-                }
-            emit(positions)
-            delay(POLL_INTERVAL_MS)
-        }
-    }
-        .distinctUntilChanged()
-        .flowOn(Dispatchers.IO)
+    override fun observeVehiclePositions(): Flow<List<VehiclePosition>> =
+        pollingFeed
+            .observe { enrichPositions(dataSource.getVehiclePositions()) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
 
     private suspend fun enrichPositions(
         positions: List<VehiclePosition>,
@@ -72,6 +61,6 @@ class DefaultVehicleRepository(
     }
 
     companion object {
-        private const val POLL_INTERVAL_MS = 5_000L
+        private val POLL_INTERVAL = 5.seconds
     }
 }
