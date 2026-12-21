@@ -12,10 +12,15 @@ import com.github.karczews.publictransportviewer.data.model.ScheduleRelationship
 import com.github.karczews.publictransportviewer.data.model.StopTimeUpdate
 import com.github.karczews.publictransportviewer.data.model.TripUpdate
 import com.github.karczews.publictransportviewer.data.model.VehicleType
+import com.github.karczews.publictransportviewer.data.source.PollingFeed
 import com.github.karczews.publictransportviewer.data.source.TripUpdateDataSource
+import java.io.IOException
 import java.util.Calendar
 import java.util.GregorianCalendar
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -262,6 +267,61 @@ class DefaultStopRepositoryTest {
         assertEquals(listOf(setOf("R1", "R2")), routeDao.batchCalls.map { it.toSet() })
         assertTrue(tripDao.singleCalls.isEmpty())
         assertTrue(routeDao.singleCalls.isEmpty())
+    }
+
+    @Test
+    fun `recomputes rolling window from cached trip updates when feed fails`() = runTest {
+        val trip2 = TripEntity("T2", "R1", "WD", "Helenówek", 1, null)
+        val tripUpdate =
+            TripUpdate(
+                tripId = "T2",
+                routeId = "R1",
+                vehicleId = null,
+                timestamp = 1000L,
+                stopTimeUpdates =
+                    listOf(
+                        StopTimeUpdate(2, "S1", null, 120, ScheduleRelationship.SCHEDULED),
+                    ),
+            )
+        var fetchCount = 0
+        val dataSource =
+            object : TripUpdateDataSource {
+                override suspend fun getTripUpdates(): List<TripUpdate> {
+                    fetchCount++
+                    if (fetchCount > 1) throw IOException("offline")
+                    return listOf(tripUpdate)
+                }
+            }
+        var clockCalls = 0
+        val clock = {
+            clockCalls++
+            if (clockCalls == 1) clockAt(12, 0)() else clockAt(12, 5)()
+        }
+        val repo =
+            DefaultStopRepository(
+                stopDao = FakeStopDao(emptyList()),
+                stopTimeDao =
+                    FakeStopTimeDao(
+                        listOf(
+                            stopTime(tripId = "T1", departure = "12:30:00", seq = 1),
+                            stopTime(tripId = "T2", departure = "13:03:00", seq = 2),
+                        ),
+                    ),
+                tripDao = FakeTripDao(mapOf("T1" to trip, "T2" to trip2)),
+                routeDao = FakeRouteDao(mapOf("R1" to route)),
+                tripUpdateDataSource = dataSource,
+                clock = clock,
+                pollingFeed = PollingFeed(10.milliseconds, emptyList()),
+            )
+
+        val emissions = repo.observeDeparturesForStop("S1").take(2).toList()
+
+        assertEquals(2, emissions.size)
+        assertEquals(listOf("T1"), emissions[0].map { it.tripId })
+        assertEquals(listOf("T1", "T2"), emissions[1].map { it.tripId })
+        val delayed = emissions[1].first { it.tripId == "T2" }
+        assertEquals(120, delayed.delaySeconds)
+        assertEquals(2, fetchCount)
     }
 
     private fun buildRepo(

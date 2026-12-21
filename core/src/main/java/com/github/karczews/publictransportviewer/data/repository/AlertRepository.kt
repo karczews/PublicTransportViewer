@@ -3,11 +3,11 @@ package com.github.karczews.publictransportviewer.data.repository
 import com.github.karczews.publictransportviewer.data.db.dao.RouteDao
 import com.github.karczews.publictransportviewer.data.model.ServiceAlert
 import com.github.karczews.publictransportviewer.data.source.AlertDataSource
+import com.github.karczews.publictransportviewer.data.source.PollingFeed
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
 interface AlertRepository {
@@ -17,25 +17,11 @@ interface AlertRepository {
 class DefaultAlertRepository(
     private val alertDataSource: AlertDataSource,
     private val routeDao: RouteDao,
+    private val pollingFeed: PollingFeed<List<ServiceAlert>> = PollingFeed(POLL_INTERVAL, emptyList()),
 ) : AlertRepository {
 
-    private var lastAlerts: List<ServiceAlert> = emptyList()
-
-    override fun observeAlerts(): Flow<List<ServiceAlert>> = flow {
-        while (true) {
-            val alerts =
-                try {
-                    val raw = alertDataSource.getAlerts()
-                    enrichAlerts(raw).also { lastAlerts = it }
-                } catch (_: Exception) {
-                    lastAlerts
-                }
-            emit(alerts)
-            delay(POLL_INTERVAL_MS)
-        }
-    }
-        .distinctUntilChanged()
-        .flowOn(Dispatchers.IO)
+    override fun observeAlerts(): Flow<List<ServiceAlert>> =
+        pollingFeed.observe { enrichAlerts(alertDataSource.getAlerts()) }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private suspend fun enrichAlerts(alerts: List<ServiceAlert>): List<ServiceAlert> {
         val allRouteIds = alerts.flatMap { it.affectedRouteIds }.distinct()
@@ -50,6 +36,6 @@ class DefaultAlertRepository(
     }
 
     companion object {
-        private const val POLL_INTERVAL_MS = 60_000L
+        private val POLL_INTERVAL = 60.seconds
     }
 }

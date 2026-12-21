@@ -8,14 +8,15 @@ import com.github.karczews.publictransportviewer.data.db.entity.StopEntity
 import com.github.karczews.publictransportviewer.data.model.StopDeparture
 import com.github.karczews.publictransportviewer.data.model.TripUpdate
 import com.github.karczews.publictransportviewer.data.model.VehicleType
+import com.github.karczews.publictransportviewer.data.source.PollingFeed
 import com.github.karczews.publictransportviewer.data.source.TripUpdateDataSource
 import java.util.Calendar
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 interface StopRepository {
     suspend fun searchStops(query: String): List<StopEntity>
@@ -30,9 +31,8 @@ class DefaultStopRepository(
     private val routeDao: RouteDao,
     private val tripUpdateDataSource: TripUpdateDataSource,
     private val clock: () -> Calendar = { Calendar.getInstance() },
+    private val pollingFeed: PollingFeed<List<TripUpdate>> = PollingFeed(POLL_INTERVAL, emptyList()),
 ) : StopRepository {
-
-    private var lastTripUpdates: List<TripUpdate> = emptyList()
 
     override suspend fun searchStops(query: String): List<StopEntity> {
         val trimmed = query.trim()
@@ -40,22 +40,12 @@ class DefaultStopRepository(
         return stopDao.searchStopsByName(trimmed)
     }
 
-    override fun observeDeparturesForStop(stopId: String): Flow<List<StopDeparture>> = flow {
-        while (true) {
-            val tripUpdates = fetchTripUpdatesOrCached()
-            emit(buildDepartures(stopId, tripUpdates))
-            delay(POLL_INTERVAL_MS)
-        }
-    }
-        .distinctUntilChanged()
-        .flowOn(Dispatchers.IO)
-
-    private suspend fun fetchTripUpdatesOrCached(): List<TripUpdate> =
-        try {
-            tripUpdateDataSource.getTripUpdates().also { lastTripUpdates = it }
-        } catch (_: Exception) {
-            lastTripUpdates
-        }
+    override fun observeDeparturesForStop(stopId: String): Flow<List<StopDeparture>> =
+        pollingFeed
+            .observe { tripUpdateDataSource.getTripUpdates() }
+            .map { tripUpdates -> buildDepartures(stopId, tripUpdates) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
 
     private suspend fun buildDepartures(
         stopId: String,
@@ -114,7 +104,7 @@ class DefaultStopRepository(
     }
 
     companion object {
-        private const val POLL_INTERVAL_MS = 15_000L
+        private val POLL_INTERVAL = 15.seconds
         private const val WINDOW_SECONDS = 60 * 60
         private const val MAX_DEPARTURES = 30
         private const val SECONDS_PER_HOUR = 3600
