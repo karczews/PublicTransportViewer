@@ -4,6 +4,7 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -121,6 +122,51 @@ class PollingFeedTest {
         fail = true
         val second = feed.observe { throw IOException("offline") }.first()
         assertEquals(listOf(1), second)
+    }
+
+    @Test
+    fun `waits interval after a slow fetch completes`() = runTest {
+        val fetchStartTimes = mutableListOf<Long>()
+        val feed = PollingFeed(interval, initialValue = emptyList<Int>())
+        backgroundScope.launch {
+            feed
+                .observe {
+                    fetchStartTimes += testScheduler.currentTime
+                    delay(2.seconds)
+                    listOf(1)
+                }
+                .collect {}
+        }
+
+        runCurrent()
+        assertEquals(listOf(0L), fetchStartTimes)
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        advanceTimeBy(4_999)
+        runCurrent()
+        assertEquals(listOf(0L), fetchStartTimes)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf(0L, 7_000L), fetchStartTimes)
+    }
+
+    @Test
+    fun `shares cached value across concurrent collectors`() = runTest {
+        val feed = PollingFeed(interval, initialValue = emptyList<Int>())
+        val values = mutableListOf<List<Int>>()
+        backgroundScope.launch {
+            feed.observe { listOf(1) }.collect { values += it }
+        }
+        runCurrent()
+
+        backgroundScope.launch {
+            feed.observe { throw IOException("offline") }.collect { values += it }
+        }
+        runCurrent()
+
+        assertEquals(listOf(listOf(1), listOf(1)), values)
     }
 
     @Test

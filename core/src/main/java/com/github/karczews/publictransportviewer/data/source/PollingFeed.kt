@@ -10,14 +10,19 @@ import kotlinx.coroutines.flow.flow
  * Polls a GTFS Realtime feed on a fixed cadence.
  *
  * Fetches immediately, then waits [interval] after each emission. A successful fetch updates the cached value; any
- * non-cancellation failure falls back to the last cached value (or [initialValue] before the first success). Each
- * collector runs its own loop, while the cache is shared across collectors of the same instance.
+ * non-cancellation failure falls back to the last cached value (or [initialValue] before the first success).
+ * [CancellationException] is rethrown so cancellation (including per-fetch timeouts) stops the feed instead of falling
+ * back. Each collector runs its own loop, while the cache is shared across collectors of the same instance.
  */
 class PollingFeed<T>(
     private val interval: Duration,
     private val initialValue: T,
 ) {
-    private var lastValue: T = initialValue
+    init {
+        require(interval > Duration.ZERO) { "Polling interval must be positive, was $interval" }
+    }
+
+    @Volatile private var lastValue: T = initialValue
 
     fun observe(fetch: suspend () -> T): Flow<T> = flow {
         while (true) {
