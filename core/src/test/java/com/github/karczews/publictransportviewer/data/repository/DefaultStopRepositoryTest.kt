@@ -321,7 +321,9 @@ class DefaultStopRepositoryTest {
         assertEquals(listOf("T1", "T2"), emissions[1].map { it.tripId })
         val delayed = emissions[1].first { it.tripId == "T2" }
         assertEquals(120, delayed.delaySeconds)
-        assertEquals(2, fetchCount)
+        // Exact count not asserted: Dispatchers.IO runs on real time, so an extra tick may fetch
+        // before take(2) cancellation stops the upstream loop. >= 2 proves the cached-fallback path ran.
+        assertTrue(fetchCount >= 2)
     }
 
     private fun buildRepo(

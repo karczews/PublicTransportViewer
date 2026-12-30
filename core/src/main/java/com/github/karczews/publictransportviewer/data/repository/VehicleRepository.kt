@@ -1,5 +1,6 @@
 package com.github.karczews.publictransportviewer.data.repository
 
+import android.util.Log
 import com.github.karczews.publictransportviewer.data.db.dao.RouteDao
 import com.github.karczews.publictransportviewer.data.db.dao.TripDao
 import com.github.karczews.publictransportviewer.data.model.VehiclePosition
@@ -20,7 +21,12 @@ class DefaultVehicleRepository(
     private val dataSource: VehicleDataSource,
     private val routeDao: RouteDao,
     private val tripDao: TripDao,
-    private val pollingFeed: PollingFeed<List<VehiclePosition>> = PollingFeed(POLL_INTERVAL, emptyList()),
+    private val pollingFeed: PollingFeed<List<VehiclePosition>> =
+        PollingFeed(
+            POLL_INTERVAL,
+            emptyList(),
+            onFailure = { e -> Log.w(TAG, "Vehicle position fetch failed; emitting cached positions", e) },
+        ),
 ) : VehicleRepository {
 
     override fun observeVehiclePositions(): Flow<List<VehiclePosition>> =
@@ -61,6 +67,7 @@ class DefaultVehicleRepository(
     }
 
     companion object {
+        private const val TAG = "VehicleRepository"
         private val POLL_INTERVAL = 5.seconds
     }
 }

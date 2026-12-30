@@ -1,5 +1,6 @@
 package com.github.karczews.publictransportviewer.data.repository
 
+import android.util.Log
 import com.github.karczews.publictransportviewer.data.db.dao.RouteDao
 import com.github.karczews.publictransportviewer.data.model.ServiceAlert
 import com.github.karczews.publictransportviewer.data.source.AlertDataSource
@@ -17,7 +18,12 @@ interface AlertRepository {
 class DefaultAlertRepository(
     private val alertDataSource: AlertDataSource,
     private val routeDao: RouteDao,
-    private val pollingFeed: PollingFeed<List<ServiceAlert>> = PollingFeed(POLL_INTERVAL, emptyList()),
+    private val pollingFeed: PollingFeed<List<ServiceAlert>> =
+        PollingFeed(
+            POLL_INTERVAL,
+            emptyList(),
+            onFailure = { e -> Log.w(TAG, "Alert fetch failed; emitting cached alerts", e) },
+        ),
 ) : AlertRepository {
 
     override fun observeAlerts(): Flow<List<ServiceAlert>> =
@@ -36,6 +42,7 @@ class DefaultAlertRepository(
     }
 
     companion object {
+        private const val TAG = "AlertRepository"
         private val POLL_INTERVAL = 60.seconds
     }
 }

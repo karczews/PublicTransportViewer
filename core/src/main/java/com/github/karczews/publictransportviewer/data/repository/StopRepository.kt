@@ -1,5 +1,6 @@
 package com.github.karczews.publictransportviewer.data.repository
 
+import android.util.Log
 import com.github.karczews.publictransportviewer.data.db.dao.RouteDao
 import com.github.karczews.publictransportviewer.data.db.dao.StopDao
 import com.github.karczews.publictransportviewer.data.db.dao.StopTimeDao
@@ -31,7 +32,12 @@ class DefaultStopRepository(
     private val routeDao: RouteDao,
     private val tripUpdateDataSource: TripUpdateDataSource,
     private val clock: () -> Calendar = { Calendar.getInstance() },
-    private val pollingFeed: PollingFeed<List<TripUpdate>> = PollingFeed(POLL_INTERVAL, emptyList()),
+    private val pollingFeed: PollingFeed<List<TripUpdate>> =
+        PollingFeed(
+            POLL_INTERVAL,
+            emptyList(),
+            onFailure = { e -> Log.w(TAG, "Trip update fetch failed; emitting cached trip updates", e) },
+        ),
 ) : StopRepository {
 
     override suspend fun searchStops(query: String): List<StopEntity> {
@@ -104,6 +110,7 @@ class DefaultStopRepository(
     }
 
     companion object {
+        private const val TAG = "StopRepository"
         private val POLL_INTERVAL = 15.seconds
         private const val WINDOW_SECONDS = 60 * 60
         private const val MAX_DEPARTURES = 30

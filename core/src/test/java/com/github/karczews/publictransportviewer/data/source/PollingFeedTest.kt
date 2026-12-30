@@ -1,6 +1,7 @@
 package com.github.karczews.publictransportviewer.data.source
 
 import java.io.IOException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -203,5 +205,63 @@ class PollingFeedTest {
         runCurrent()
 
         assertEquals(1, fetchCount)
+    }
+
+    @Test
+    fun `rejects non-positive interval`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PollingFeed(Duration.ZERO, emptyList<Int>())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PollingFeed((-1).seconds, emptyList<Int>())
+        }
+    }
+
+    @Test
+    fun `invokes onFailure and falls back to cached value on failure`() = runTest {
+        val failures = mutableListOf<Throwable>()
+        val feed = PollingFeed(interval, initialValue = listOf(-1), onFailure = { failures += it })
+        val values = mutableListOf<List<Int>>()
+        backgroundScope.launch {
+            feed.observe { throw IOException("offline") }.collect { values += it }
+        }
+
+        runCurrent()
+
+        assertEquals(listOf(listOf(-1)), values)
+        assertEquals(1, failures.size)
+        assertTrue(failures[0] is IOException)
+    }
+
+    @Test
+    fun `later-started fetch wins cache over earlier slow fetch`() = runTest {
+        val feed = PollingFeed(60.seconds, emptyList<Int>())
+        backgroundScope.launch {
+            feed
+                .observe {
+                    delay(10.seconds)
+                    listOf(1)
+                }
+                .collect {}
+        }
+        runCurrent()
+
+        backgroundScope.launch {
+            feed
+                .observe {
+                    delay(1.seconds)
+                    listOf(2)
+                }
+                .collect {}
+        }
+        runCurrent()
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        advanceTimeBy(9_000)
+        runCurrent()
+
+        val cached = feed.observe { throw IOException("offline") }.first()
+        assertEquals(listOf(2), cached)
     }
 }
