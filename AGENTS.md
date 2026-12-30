@@ -35,7 +35,7 @@ Two separate data pipelines feed the app from the Lodz Open Data portal (`otwart
 
 **GTFS Static** — A ZIP of CSV files (`routes.txt`, `stops.txt`, `trips.txt`, `stop_times.txt`, `shapes.txt`) downloaded on first launch and refreshed weekly via WorkManager. Parsed by `GtfsCsvParser` and stored in a Room database (`GtfsDatabase`, 6 tables). Large files (`stop_times.txt`, `shapes.txt`) are streamed in 1000-row batches.
 
-**GTFS Realtime** — Three protobuf binary feeds (`.bin` files) fetched via OkHttp and deserialized with `gtfs-realtime-bindings`. Vehicle positions poll every 5s, trip updates every 15s, alerts every 60s. Each repository caches the last successful response in-memory as a fallback on network failure.
+**GTFS Realtime** — Three protobuf binary feeds (`.bin` files) fetched via OkHttp and deserialized with `gtfs-realtime-bindings`. Vehicle positions poll every 5s, trip updates every 15s, alerts every 60s. Each repository polls through the shared `PollingFeed` module, which caches the last successful response in-memory as a fallback on network failure.
 
 Feed URLs contain a hardcoded year/month path in `GtfsEndpoints` (currently `2025/06`). When the city rotates feeds, this must be updated.
 

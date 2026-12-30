@@ -595,6 +595,7 @@ core/src/main/java/com/github/karczews/publictransportviewer/
 │   │   ├── GtfsRtTripUpdateDataSource.kt # Protobuf -> TripUpdate mapping
 │   │   ├── GtfsRtAlertDataSource.kt     # Protobuf -> ServiceAlert mapping
 │   │   ├── GtfsStaticDataSource.kt      # GTFS ZIP download and Room import
+│   │   ├── PollingFeed.kt               # Shared polling loop, cadence and cache fallback for Realtime feeds
 │   │   ├── GtfsCsvParser.kt             # CSV parsing for all GTFS text files
 │   │   └── HardcodedVehicleDataSource.kt # Legacy test data source
 │   └── worker/

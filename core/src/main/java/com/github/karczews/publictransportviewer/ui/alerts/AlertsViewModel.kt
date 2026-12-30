@@ -7,7 +7,6 @@ import com.github.karczews.publictransportviewer.data.repository.AlertRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -24,13 +23,10 @@ class AlertsViewModel(
 
     init {
         viewModelScope.launch {
-            repository
-                .observeAlerts()
-                .catch { /* keep last known */ }
-                .collect { alerts ->
-                    _alerts.value = alerts
-                    _isLoading.value = false
-                }
+            repository.observeAlerts().collect { alerts ->
+                _alerts.value = alerts
+                _isLoading.value = false
+            }
         }
     }
 }
